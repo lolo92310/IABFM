@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>BFMTV Tech – Intelligence artificielle (flux personnalisé)</title>
+  <link>https://www.bfmtv.com/tech/intelligence-artificielle/</link>
+  <description>Flux RSS personnalisé généré à partir de la page BFMTV Tech – Intelligence artificielle.</description>
+  <language>fr-FR</language>
+  <lastBuildDate>Fri, 26 Sep 2025 10:00:00 +0200</lastBuildDate>
+  <item>
+    <title>IA et droits d'auteur: l'accord d'Anthropic à 1,5 milliard de dollars validé par la justice</title>
+    <link>https://www.bfmtv.com/tech/intelligence-artificielle/ia-et-droits-d-auteur-l-accord-d-anthropic-a-1-5-milliard-de-dollars-finalement-valide-par-la-justice_AD-202509260241.html</link>
+    <guid isPermaLink="false">bfmtv-ia-anthropic-20250926-0945</guid>
+    <pubDate>Fri, 26 Sep 2025 09:45:00 +0200</pubDate>
+    <description>Un juge américain a approuvé, sous conditions le 25 septembre, l'accord inédit qu'Anthropic a signé avec des auteurs et des éditeurs.</description>
+  </item>
+  <item>
+    <title>OpenAI lance Pulse, un nouvel assistant intégré à ChatGPT</title>
+    <link>https://www.bfmtv.com/tech/intelligence-artificielle/open-ai-lance-pulse-un-nouvel-assistant-personnalise-integre-a-chat-gpt-qui-uvrera-dans-l-ombre-pour-anticiper-vos-besoins_AN-202509250770.html</link>
+    <guid isPermaLink="false">bfmtv-ia-openai-pulse-20250925-1900</guid>
+    <pubDate>Thu, 25 Sep 2025 19:00:00 +0200</pubDate>
+    <description>OpenAI dévoile 'Pulse', une fonctionnalité qui fournit chaque jour des mises à jour personnalisées.</description>
+  </item>
+  <item>
+    <title>Climat: Al Gore lance une carte interactive dopée à l'IA</title>
+    <link>https://www.bfmtv.com/tech/intelligence-artificielle/climat-al-gore-lance-une-carte-interactive-dopee-a-l-ia-pour-traquer-660-millions-de-pollueurs_AN-202509250620.html</link>
+    <guid isPermaLink="false">bfmtv-ia-al-gore-20250926-1509</guid>
+    <pubDate>Fri, 26 Sep 2025 15:09:00 +0200</pubDate>
+    <description>Climate Trace propose un outil IA pour suivre plus de 660 millions de sources de pollution.</description>
+  </item>
+</channel>
+</rss>
