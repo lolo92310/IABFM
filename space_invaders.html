@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Space Invaders</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const GW = 400;
+const GH = 700;
+canvas.width = GW;
+canvas.height = GH;
+
+function resize() {
+    const s = Math.min(window.innerWidth / GW, window.innerHeight / GH, 2);
+    canvas.style.width  = (GW * s) + 'px';
+    canvas.style.height = (GH * s) + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+const PX = 3; // pixel art scale factor
+
+// ── Pixel-art sprites (0=transparent, 1=primary, 2=accent) ────────────────
+
+const SPR = {
+    // Orange bee / hornet (top row)
+    bee: [
+        [0,1,0,0,0,0,0,1,0],
+        [0,0,1,0,0,0,1,0,0],
+        [0,1,1,1,1,1,1,1,0],
+        [1,1,2,1,1,1,2,1,1],
+        [1,1,1,1,1,1,1,1,1],
+        [0,1,1,1,1,1,1,1,0],
+        [0,1,0,1,0,1,0,1,0],
+        [0,0,1,0,0,0,1,0,0],
+    ],
+    bee2: [
+        [0,1,0,0,0,0,0,1,0],
+        [0,0,1,0,0,0,1,0,0],
+        [0,1,1,1,1,1,1,1,0],
+        [1,1,2,1,1,1,2,1,1],
+        [1,1,1,1,1,1,1,1,1],
+        [0,1,1,1,1,1,1,1,0],
+        [1,0,1,0,1,0,1,0,1],
+        [0,1,0,0,0,0,0,1,0],
+    ],
+    // Blue/purple crab (middle rows)
+    crab: [
+        [1,0,0,1,1,1,0,0,1],
+        [0,1,0,1,1,1,0,1,0],
+        [1,1,1,1,1,1,1,1,1],
+        [1,2,1,1,1,1,1,2,1],
+        [1,1,1,1,1,1,1,1,1],
+        [0,1,1,0,0,0,1,1,0],
+        [1,0,0,1,0,1,0,0,1],
+        [0,1,0,0,0,0,0,1,0],
+    ],
+    crab2: [
+        [0,0,1,1,1,1,1,0,0],
+        [0,1,0,1,1,1,0,1,0],
+        [1,1,1,1,1,1,1,1,1],
+        [1,2,1,1,1,1,1,2,1],
+        [1,1,1,1,1,1,1,1,1],
+        [1,1,0,0,0,0,0,1,1],
+        [0,0,1,1,0,1,1,0,0],
+        [0,1,0,0,0,0,0,1,0],
+    ],
+    // Red squid (bottom rows)
+    squid: [
+        [0,0,1,1,1,1,1,0,0],
+        [0,1,1,2,1,2,1,1,0],
+        [1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1],
+        [0,1,1,1,1,1,1,1,0],
+        [0,0,1,0,0,0,1,0,0],
+        [0,1,0,0,0,0,0,1,0],
+        [1,0,0,0,0,0,0,0,1],
+    ],
+    squid2: [
+        [0,0,1,1,1,1,1,0,0],
+        [0,1,1,2,1,2,1,1,0],
+        [1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1],
+        [0,1,1,1,1,1,1,1,0],
+        [0,1,0,1,0,1,0,1,0],
+        [1,0,1,0,0,0,1,0,1],
+        [0,0,0,0,0,0,0,0,0],
+    ],
+    // Player ship
+    player: [
+        [0,0,0,0,1,0,0,0,0],
+        [0,0,0,1,1,1,0,0,0],
+        [0,0,1,1,2,1,1,0,0],
+        [0,1,1,1,1,1,1,1,0],
+        [0,1,1,1,1,1,1,1,0],
+        [1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1],
+        [1,1,1,0,1,0,1,1,1],
+        [1,1,0,0,0,0,0,1,1],
+        [0,1,0,0,0,0,0,1,0],
+    ],
+    // Mystery ship (bonus)
+    ufo: [
+        [0,0,0,1,1,1,1,0,0,0,0],
+        [0,0,1,1,1,1,1,1,1,0,0],
+        [0,1,2,1,2,1,2,1,2,1,0],
+        [1,1,1,1,1,1,1,1,1,1,1],
+        [0,0,1,0,1,0,1,0,1,0,0],
+    ],
+};
+
+const SPR_COL = 9;   // alien sprite columns
+const SPR_ROW = 8;   // alien sprite rows
+const SPR_P_ROW = 10;// player sprite rows
+const SPR_U_COL = 11;// ufo sprite columns
+const SPR_U_ROW = 5; // ufo sprite rows
+
+function drawSprite(name, colors, x, y) {
+    const spr = SPR[name];
+    for (let r = 0; r < spr.length; r++) {
+        const row = spr[r];
+        for (let c = 0; c < row.length; c++) {
+            const v = row[c];
+            if (!v) continue;
+            ctx.fillStyle = colors[v - 1];
+            ctx.fillRect(x + c * PX | 0, y + r * PX | 0, PX, PX);
+        }
+    }
+}
+
+// ── Color palettes ─────────────────────────────────────────────────────────
+const CLR = {
+    bg:       '#03030e',
+    bee:      ['#ff9900', '#ffdd44'],
+    crab:     ['#7766ff', '#aabbff'],
+    squid:    ['#ff3333', '#ff9999'],
+    ufo:      ['#ff44ff', '#ffaaff'],
+    player:   ['#ccddff', '#ffffff'],
+    pBullet:  '#ffff44',
+    aBullet:  '#ff44aa',
+    shield:   '#44ff66',
+};
+
+// ── Stars ──────────────────────────────────────────────────────────────────
+const stars = Array.from({ length: 80 }, () => ({
+    x:  Math.random() * GW,
+    y:  Math.random() * GH,
+    sz: Math.random() * 1.5 + 0.5,
+    ph: Math.random() * Math.PI * 2,
+    sp: Math.random() * 0.15 + 0.05,
+}));
+
+// ── Game state ─────────────────────────────────────────────────────────────
+let state = 'start';  // 'start' | 'play' | 'gameover' | 'win'
+let score = 0, hiscore = 0, lives = 3, level = 1, frame = 0;
+
+const keys     = {};
+const touch    = { left: false, right: false, fire: false };
+let   particles = [];
+
+// Player
+const pl = {
+    x: GW / 2,
+    y: GH - 88,
+    w: SPR_COL * PX,
+    h: SPR_P_ROW * PX,
+    speed: 4.5,
+    bullets: [],
+    cooldown: 0,
+    invincible: 0,
+    dead: false,
+};
+
+// Aliens
+const A_COLS = 11, A_ROWS = 5;
+const A_W    = SPR_COL * PX;          // 27
+const A_H    = SPR_ROW * PX;          // 24
+const A_GX   = 8, A_GY = 8;
+const A_PADL = (GW - (A_COLS * (A_W + A_GX) - A_GX)) / 2;  // ~11
+const A_PADT = 58;
+
+let aliens = [], aBullets = [];
+let aDir = 1, aDescend = false;
+let aMoveT = 0, aMoveI = 30;
+let aShootT = 0, aShootI = 45;
+
+// UFO
+let ufo = null, ufoT = 0, ufoI = 700;
+
+// ── Level init ─────────────────────────────────────────────────────────────
+function makeAliens() {
+    aliens   = [];
+    aBullets = [];
+    ufo      = null;
+    ufoT     = 0;
+    aDir     = 1;
+    aDescend = false;
+    aMoveT   = 0;
+    aMoveI   = Math.max(6, 32 - (level - 1) * 3);
+    aShootI  = Math.max(18, 50 - (level - 1) * 4);
+
+    for (let r = 0; r < A_ROWS; r++) {
+        for (let c = 0; c < A_COLS; c++) {
+            let type, colors;
+            if (r === 0)      { type = 'bee';   colors = CLR.bee;   }
+            else if (r <= 2)  { type = 'crab';  colors = CLR.crab;  }
+            else              { type = 'squid'; colors = CLR.squid; }
+            aliens.push({
+                x: A_PADL + c * (A_W + A_GX),
+                y: A_PADT + r * (A_H + A_GY),
+                w: A_W, h: A_H,
+                type, colors,
+                row: r,
+                dead: false,
+                animF: 0,
+            });
+        }
+    }
+}
+
+function startGame() {
+    score = 0; lives = 3; level = 1;
+    pl.x = GW / 2; pl.bullets = []; pl.cooldown = 0;
+    pl.invincible = 0; pl.dead = false;
+    particles = [];
+    makeAliens();
+    state = 'play';
+}
+
+// ── Particles ──────────────────────────────────────────────────────────────
+function burst(x, y, colors, n = 18) {
+    for (let i = 0; i < n; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 4 + 1;
+        particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 1.5,
+            life:    ~~(Math.random() * 20 + 18),
+            maxLife: 38,
+            size:    Math.random() * PX * 2 + PX,
+            color:   colors[~~(Math.random() * colors.length)],
+        });
+    }
+}
+
+// ── Update ─────────────────────────────────────────────────────────────────
+function update() {
+    frame++;
+
+    // Stars drift
+    for (const s of stars) {
+        s.y += s.sp;
+        s.ph += 0.04;
+        if (s.y > GH) { s.y = -2; s.x = Math.random() * GW; }
+    }
+
+    // Particles
+    particles = particles.filter(p => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.1;
+        p.vx *= 0.97;
+        return --p.life > 0;
+    });
+
+    if (state !== 'play') return;
+
+    // ── Player movement ──
+    const goLeft  = keys['ArrowLeft']  || keys['a'] || touch.left;
+    const goRight = keys['ArrowRight'] || keys['d'] || touch.right;
+    const doFire  = keys[' '] || keys['ArrowUp'] || keys['z'] || touch.fire;
+
+    if (goLeft  && pl.x - pl.w / 2 > 8)         pl.x -= pl.speed;
+    if (goRight && pl.x + pl.w / 2 < GW - 8)    pl.x += pl.speed;
+
+    if (pl.cooldown > 0) pl.cooldown--;
+    if (doFire && pl.cooldown === 0) {
+        pl.bullets.push({ x: pl.x, y: pl.y - pl.h / 2 });
+        pl.cooldown = 13;
+    }
+    if (pl.invincible > 0) pl.invincible--;
+
+    // Player bullets
+    pl.bullets = pl.bullets.filter(b => { b.y -= 12; return b.y > -10; });
+
+    // ── Alien movement ──
+    const alive = aliens.filter(a => !a.dead);
+    if (alive.length === 0) {
+        // Round cleared – advance level
+        level++;
+        makeAliens();
+        return;
+    }
+
+    aMoveT++;
+    if (aMoveT >= aMoveI) {
+        aMoveT = 0;
+        for (const a of alive) a.animF ^= 1;
+
+        if (aDescend) {
+            for (const a of alive) a.y += 18;
+            aDescend = false;
+            aDir    *= -1;
+        } else {
+            const step = A_W / 3;
+            const rEdge = Math.max(...alive.map(a => a.x + a.w));
+            const lEdge = Math.min(...alive.map(a => a.x));
+            if (aDir > 0 && rEdge + step >= GW - 6)  aDescend = true;
+            else if (aDir < 0 && lEdge - step <= 6)  aDescend = true;
+            else for (const a of alive) a.x += aDir * step;
+        }
+    }
+
+    // ── Alien shooting ──
+    aShootT++;
+    if (aShootT >= aShootI && alive.length > 0) {
+        aShootT = 0;
+        const shooter = alive[~~(Math.random() * alive.length)];
+        aBullets.push({
+            x: shooter.x + shooter.w / 2,
+            y: shooter.y + shooter.h,
+            vy: 3 + level * 0.5,
+        });
+    }
+    aBullets = aBullets.filter(b => { b.y += b.vy; return b.y < GH + 10; });
+
+    // ── UFO ──
+    ufoT++;
+    if (!ufo && ufoT >= ufoI) {
+        ufoT = 0;
+        ufoI = ~~(Math.random() * 400 + 500);
+        ufo  = { x: -SPR_U_COL * PX, y: 42, dir: 1, score: [50,100,150,300][~~(Math.random()*4)] };
+    }
+    if (ufo) {
+        ufo.x += 2 * ufo.dir;
+        if (ufo.x > GW + SPR_U_COL * PX) ufo = null;
+    }
+
+    // ── Collision: player bullets vs aliens ──
+    for (let bi = pl.bullets.length - 1; bi >= 0; bi--) {
+        const b = pl.bullets[bi];
+        let hit = false;
+
+        // vs UFO
+        if (ufo) {
+            const uw = SPR_U_COL * PX, uh = SPR_U_ROW * PX;
+            if (b.x >= ufo.x && b.x <= ufo.x + uw && b.y >= ufo.y && b.y <= ufo.y + uh) {
+                score += ufo.score;
+                if (score > hiscore) hiscore = score;
+                burst(ufo.x + uw / 2, ufo.y + uh / 2, [...CLR.ufo, '#ffffff', '#ffff00'], 24);
+                ufo = null;
+                pl.bullets.splice(bi, 1);
+                continue;
+            }
+        }
+
+        for (const a of aliens) {
+            if (a.dead) continue;
+            if (b.x >= a.x && b.x <= a.x + a.w &&
+                b.y >= a.y && b.y <= a.y + a.h) {
+                a.dead = true;
+                const pts = a.row === 0 ? 30 : a.row <= 2 ? 20 : 10;
+                score += pts;
+                if (score > hiscore) hiscore = score;
+                burst(a.x + a.w / 2, a.y + a.h / 2, [...a.colors, '#ffffff']);
+                hit = true;
+                break;
+            }
+        }
+        if (hit) pl.bullets.splice(bi, 1);
+    }
+
+    // ── Collision: alien bullets vs player ──
+    if (pl.invincible === 0) {
+        const hw = pl.w / 2 - 4, hh = pl.h / 2 - 5;
+        for (let bi = aBullets.length - 1; bi >= 0; bi--) {
+            const b = aBullets[bi];
+            if (Math.abs(b.x - pl.x) < hw && Math.abs(b.y - pl.y) < hh) {
+                aBullets.splice(bi, 1);
+                lives--;
+                pl.invincible = 120;
+                burst(pl.x, pl.y, ['#ffffff', '#88aaff', '#ffaa44'], 30);
+                if (lives <= 0) {
+                    state = 'gameover';
+                    burst(pl.x, pl.y, ['#ff4400', '#ffcc00', '#ff8800', '#ffffff'], 60);
+                }
+                break;
+            }
+        }
+    }
+
+    // ── Aliens reach player line ──
+    for (const a of alive) {
+        if (a.y + a.h >= pl.y - pl.h / 2 - 8) {
+            state = 'gameover';
+            burst(pl.x, pl.y, ['#ff4400', '#ffcc00', '#ff8800'], 40);
+            break;
+        }
+    }
+}
+
+// ── Draw helpers ───────────────────────────────────────────────────────────
+function drawHUD() {
+    // Top bar background
+    ctx.fillStyle = 'rgba(0,0,20,0.6)';
+    ctx.fillRect(0, 0, GW, 50);
+
+    ctx.font = `bold ${PX * 4}px monospace`;
+
+    ctx.fillStyle = '#aabbff';
+    ctx.textAlign = 'left';
+    ctx.fillText('SCORE', 8, 18);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(score.toString().padStart(5, '0'), 8, 38);
+
+    ctx.fillStyle = '#aabbff';
+    ctx.textAlign = 'center';
+    ctx.fillText('HI-SCORE', GW / 2, 18);
+    ctx.fillStyle = '#ffff88';
+    ctx.fillText(hiscore.toString().padStart(5, '0'), GW / 2, 38);
+
+    ctx.fillStyle = '#aabbff';
+    ctx.textAlign = 'right';
+    ctx.fillText('LEVEL', GW - 8, 18);
+    ctx.fillStyle = '#88ffaa';
+    ctx.fillText(level.toString().padStart(2, ' '), GW - 8, 38);
+
+    // Lives icons
+    ctx.textAlign = 'left';
+    for (let i = 0; i < Math.min(lives, 5); i++) {
+        drawSprite('player', CLR.player, 8 + i * (SPR_COL * PX + 4), GH - 55);
+    }
+    ctx.fillStyle = '#aabbff';
+    ctx.font = `${PX * 3}px monospace`;
+    ctx.textAlign = 'left';
+    ctx.fillText('LIVES', 8, GH - 58);
+
+    // Separator lines
+    ctx.fillStyle = '#223355';
+    ctx.fillRect(0, 50, GW, 1);
+    ctx.fillRect(0, GH - 65, GW, 1);
+}
+
+function drawTouchControls() {
+    const bh = 63, bw3 = GW / 3;
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0,        GH - bh, bw3, bh);
+    ctx.fillRect(bw3,      GH - bh, bw3, bh);
+    ctx.fillRect(bw3 * 2,  GH - bh, bw3, bh);
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = '#ccddff';
+    ctx.font = `bold ${PX * 6}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText('◄', bw3 / 2,         GH - 20);
+    ctx.fillText('●', GW / 2,           GH - 20);
+    ctx.fillText('►', bw3 * 2 + bw3/2, GH - 20);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+}
+
+// ── Draw ───────────────────────────────────────────────────────────────────
+function draw() {
+    ctx.fillStyle = CLR.bg;
+    ctx.fillRect(0, 0, GW, GH);
+
+    // Stars
+    for (const s of stars) {
+        const a = 0.3 + 0.35 * Math.sin(s.ph);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(s.x | 0, s.y | 0, s.sz | 0 || 1, s.sz | 0 || 1);
+    }
+    ctx.globalAlpha = 1;
+
+    drawHUD();
+    drawTouchControls();
+
+    // ── Game elements ──
+    if (state === 'play' || state === 'gameover') {
+        // UFO
+        if (ufo) {
+            drawSprite('ufo', CLR.ufo, ufo.x | 0, ufo.y | 0);
+        }
+
+        // Aliens
+        for (const a of aliens) {
+            if (a.dead) continue;
+            drawSprite(a.type + (a.animF ? '2' : ''), a.colors, a.x | 0, a.y | 0);
+        }
+
+        // Player (flicker when invincible)
+        if (state === 'play' && (pl.invincible === 0 || (frame >> 2) & 1)) {
+            drawSprite('player', CLR.player, (pl.x - pl.w / 2) | 0, (pl.y - pl.h / 2) | 0);
+        }
+
+        // Player bullets
+        ctx.fillStyle = CLR.pBullet;
+        for (const b of pl.bullets) {
+            ctx.fillRect((b.x - PX / 2) | 0, (b.y - PX * 3) | 0, PX, PX * 4);
+        }
+
+        // Alien bullets (zig-zag shape)
+        for (const b of aBullets) {
+            ctx.fillStyle = CLR.aBullet;
+            const zig = ((b.y / 4 | 0) & 1) * PX - PX / 2;
+            ctx.fillRect((b.x + zig - PX / 2) | 0, (b.y) | 0, PX, PX * 3);
+        }
+    }
+
+    // Particles
+    for (const p of particles) {
+        ctx.globalAlpha = p.life / p.maxLife;
+        ctx.fillStyle = p.color;
+        const s = Math.max(1, p.size * (p.life / p.maxLife));
+        ctx.fillRect((p.x - s / 2) | 0, (p.y - s / 2) | 0, s | 0 || 1, s | 0 || 1);
+    }
+    ctx.globalAlpha = 1;
+
+    // ── Overlays ──
+    if (state === 'start') drawStartScreen();
+    if (state === 'gameover') drawGameOver();
+}
+
+function drawStartScreen() {
+    ctx.fillStyle = 'rgba(2,2,20,0.82)';
+    ctx.fillRect(0, 0, GW, GH);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffee00';
+    ctx.font = `bold ${PX * 11}px monospace`;
+    ctx.fillText('SPACE', GW / 2, GH / 2 - 50);
+    ctx.fillStyle = '#ff8800';
+    ctx.fillText('INVADERS', GW / 2, GH / 2 + 10);
+
+    // Score table
+    const tableY = GH / 2 - 170;
+    const entries = [
+        { sp: 'ufo',   cl: CLR.ufo,   pts: '???',  label: 'MYSTERY' },
+        { sp: 'bee',   cl: CLR.bee,   pts: '= 30', label: '' },
+        { sp: 'crab',  cl: CLR.crab,  pts: '= 20', label: '' },
+        { sp: 'squid', cl: CLR.squid, pts: '= 10', label: '' },
+    ];
+    entries.forEach((e, i) => {
+        const y = tableY + i * 36;
+        drawSprite(e.sp, e.cl, GW / 2 - 60, y);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `${PX * 4}px monospace`;
+        ctx.textAlign = 'right';
+        ctx.fillText(e.pts + ' PTS', GW / 2 + 70, y + SPR_ROW * PX / 2 + 5);
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#aaaaff';
+    ctx.font = `${PX * 3}px monospace`;
+    ctx.fillText('← / → MOVE   SPACE FIRE', GW / 2, GH / 2 + 60);
+
+    if ((frame >> 4) & 1) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${PX * 4}px monospace`;
+        ctx.fillText('PRESS SPACE / TAP TO START', GW / 2, GH / 2 + 95);
+    }
+    ctx.textAlign = 'left';
+}
+
+function drawGameOver() {
+    ctx.fillStyle = 'rgba(2,2,20,0.75)';
+    ctx.fillRect(60, GH / 2 - 90, GW - 120, 180);
+    ctx.strokeStyle = '#334488';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(60, GH / 2 - 90, GW - 120, 180);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff3333';
+    ctx.font = `bold ${PX * 9}px monospace`;
+    ctx.fillText('GAME', GW / 2, GH / 2 - 25);
+    ctx.fillText('OVER', GW / 2, GH / 2 + 25);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `${PX * 4}px monospace`;
+    ctx.fillText(`SCORE ${score}`, GW / 2, GH / 2 + 58);
+
+    if ((frame >> 4) & 1) {
+        ctx.fillStyle = '#aaaaff';
+        ctx.font = `${PX * 3}px monospace`;
+        ctx.fillText('SPACE / TAP TO PLAY AGAIN', GW / 2, GH / 2 + 80);
+    }
+    ctx.textAlign = 'left';
+}
+
+// ── Input ──────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key === ' ' || e.key === 'Enter') {
+        if (state === 'start' || state === 'gameover') startGame();
+        e.preventDefault();
+    }
+    if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))
+        e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+function getZone(clientX) {
+    const r  = canvas.getBoundingClientRect();
+    const tx = (clientX - r.left) * (GW / r.width);
+    if (tx < GW / 3)       return 'left';
+    if (tx > GW * 2 / 3)   return 'right';
+    return 'fire';
+}
+
+function updateTouch(e) {
+    touch.left = touch.right = touch.fire = false;
+    for (const t of e.touches) {
+        touch[getZone(t.clientX)] = true;
+    }
+}
+
+canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (state === 'start' || state === 'gameover') { startGame(); return; }
+    updateTouch(e);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (state === 'play') updateTouch(e);
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+    e.preventDefault();
+    updateTouch(e);
+}, { passive: false });
+
+// ── Game loop ──────────────────────────────────────────────────────────────
+(function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
